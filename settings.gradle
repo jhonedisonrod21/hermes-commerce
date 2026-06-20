@@ -1,0 +1,5 @@
+rootProject.name = 'hermes-commerce'
+
+// Comercio (BD HERMES_COMMERCE): cobros y mensajería.
+include 'hermes-payment-service'
+include 'hermes-notification-service'

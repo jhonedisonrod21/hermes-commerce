@@ -1,5 +1,6 @@
 package co.com.hermes.calendar.payment.client;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -29,7 +30,7 @@ public class SchedulingClient {
     private final String internalApiKey;
 
     public SchedulingClient(
-            RestClient.Builder loadBalancedRestClientBuilder,
+            @Qualifier("hermesLoadBalancedRestClientBuilder") RestClient.Builder loadBalancedRestClientBuilder,
             @Value("${hermes.scheduling.base-url:http://hermes-scheduling-service}") String schedulingBaseUrl,
             @Value("${hermes.internal.api-key}") String internalApiKey
     ) {

@@ -1,5 +1,6 @@
 package co.com.hermes.calendar.notification.client;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -18,7 +19,7 @@ public class IdentityClient {
     private final String internalApiKey;
 
     public IdentityClient(
-            RestClient.Builder loadBalancedRestClientBuilder,
+            @Qualifier("hermesLoadBalancedRestClientBuilder") RestClient.Builder loadBalancedRestClientBuilder,
             @Value("${hermes.identity.base-url:http://hermes-identity-service}") String identityBaseUrl,
             @Value("${hermes.internal.api-key}") String internalApiKey
     ) {

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+
+<!-- Cabecera de marca: logo embebido (CID) + wordmark Hermes Calendar sobre azul marino. -->
+<table th:fragment="header" role="presentation" width="100%" cellpadding="0" cellspacing="0"
+       style="background:#0D347A;border-radius:8px 8px 0 0;">
+  <tr>
+    <td style="padding:18px 24px;">
+      <img src="cid:hermesLogo" width="40" height="40" alt="Hermes Calendar"
+           style="vertical-align:middle;border-radius:8px;display:inline-block;"/>
+      <span style="vertical-align:middle;margin-left:12px;font-family:'Montserrat',Arial,sans-serif;
+                   font-size:20px;color:#ffffff;">
+        <strong style="font-weight:600;">Hermes</strong>
+        <span style="font-weight:300;letter-spacing:1px;">Calendar</span>
+      </span>
+    </td>
+  </tr>
+</table>
+
+<!-- Pie: regla dorada + aviso de correo automático. -->
+<table th:fragment="footer" role="presentation" width="100%" cellpadding="0" cellspacing="0">
+  <tr>
+    <td style="border-top:3px solid #E0AA2C;padding:16px 24px;font-family:Arial,sans-serif;
+               font-size:12px;color:#7A8599;line-height:1.5;">
+      Hermes Agenda · Mensaje automático, por favor no respondas a este correo.
+    </td>
+  </tr>
+</table>
+
+</body>
+</html>

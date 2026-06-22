@@ -66,6 +66,19 @@ public class NotificationIngestController {
         ingest.handlePaymentEvent(request);
     }
 
+    @PostMapping("/password-reset")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "Envía el correo de restablecimiento de contraseña")
+    public void passwordReset(
+            @Parameter(name = INTERNAL_KEY_HEADER, in = ParameterIn.HEADER, required = true,
+                    description = "Clave compartida para llamadas internas entre microservicios.")
+            @RequestHeader(name = INTERNAL_KEY_HEADER, required = false) String apiKey,
+            @Valid @RequestBody PasswordResetEventRequest request
+    ) {
+        assertInternalKey(apiKey);
+        ingest.handlePasswordReset(request);
+    }
+
     private void assertInternalKey(String apiKey) {
         if (internalApiKey == null || internalApiKey.isBlank() || apiKey == null
                 || !MessageDigest.isEqual(internalApiKey.getBytes(StandardCharsets.UTF_8), apiKey.getBytes(StandardCharsets.UTF_8))) {

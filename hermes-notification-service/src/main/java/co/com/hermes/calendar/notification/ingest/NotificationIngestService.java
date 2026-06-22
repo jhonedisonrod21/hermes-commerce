@@ -83,6 +83,17 @@ public class NotificationIngestService {
     }
 
     @Transactional
+    public void handlePasswordReset(PasswordResetEventRequest event) {
+        String body = email.render("password-reset", Map.of(
+                "resetUrl", event.resetUrl(),
+                "expiresMinutes", event.expiresMinutes(),
+                "displayName", event.displayName() == null ? "" : event.displayName()));
+        // Sin dedupeKey: cada solicitud genera un token nuevo y es un envío legítimo.
+        enqueue(NotificationChannel.EMAIL, event.email(), "PASSWORD_RESET", "Restablece tu contraseña",
+                body, OffsetDateTime.now(), null, null);
+    }
+
+    @Transactional
     public void handlePaymentEvent(PaymentEventRequest event) {
         UserContact contact = identity.findContact(event.customerUserId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer contact not found"));

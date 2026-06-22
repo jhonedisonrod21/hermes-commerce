@@ -16,4 +16,7 @@ dependencies {
     implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springdocVersion}"
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    // El motor Thymeleaf standalone (usado solo en tests de render) evalúa ${...} con OGNL; en runtime
+    // la app usa SpringEL (thymeleaf-spring), por eso OGNL solo se necesita en el classpath de test.
+    testRuntimeOnly 'ognl:ognl:3.3.4'
 }

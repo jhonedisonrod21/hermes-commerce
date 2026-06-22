@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head><meta charset="UTF-8"/></head>
+<body style="font-family: Arial, sans-serif; color: #1a1a1a;">
+  <div style="max-width: 560px; margin: 0 auto; border: 1px solid #eee; border-radius: 8px; overflow: hidden;">
+    <div style="background: #0D347A; color: #fff; padding: 16px 24px;">
+      <h2 style="margin: 0;">Cita reprogramada</h2>
+    </div>
+    <div style="padding: 24px;">
+      <p>Tu cita ha sido <strong>reprogramada</strong> a un nuevo horario.</p>
+      <p style="margin: 16px 0;">
+        <span style="color: #0D347A; font-weight: bold;" th:text="${offeringName}">Servicio</span><br/>
+        Nuevo horario: <span th:text="${whenText}">fecha y hora</span>
+      </p>
+      <p style="color: #555;">Actualizamos tus recordatorios al nuevo horario.</p>
+      <p style="border-top: 3px solid #E0AA2C; padding-top: 12px; color: #888; font-size: 12px;">Hermes Agenda</p>
+    </div>
+  </div>
+</body>
+</html>

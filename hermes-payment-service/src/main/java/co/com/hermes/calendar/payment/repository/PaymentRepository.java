@@ -1,0 +1,20 @@
+package co.com.hermes.calendar.payment.repository;
+
+import co.com.hermes.calendar.payment.model.Payment;
+import co.com.hermes.calendar.payment.model.PaymentStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface PaymentRepository extends JpaRepository<Payment, UUID> {
+
+    /** Pagos de una cita en ciertos estados (para detectar un cobro ya vivo y ser idempotentes). */
+    List<Payment> findByAppointmentIdAndStatusIn(UUID appointmentId, Collection<PaymentStatus> statuses);
+
+    Optional<Payment> findByProviderReference(String providerReference);
+
+    Optional<Payment> findByIdAndCustomerUserId(UUID id, UUID customerUserId);
+}

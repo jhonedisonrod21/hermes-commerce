@@ -28,6 +28,26 @@ Servicios transaccionales de comercio: **cobros** (pasarela externa asíncrona) 
   reintenta hasta 3 veces con backoff.
 - **Email** en local: contenedor [Mailpit](../hermes-containers/mailpit) (SMTP `localhost:1025`, UI `:8025`).
 
+### Roadmap de canales — WhatsApp (especificado, fuera del PMV)
+Canal **planificado, no implementado** en el PMV. Se documenta para no rehacer diseño después.
+Encaja en el puerto existente `ChannelSender` sin tocar el dispatcher.
+
+- **Proveedor sugerido**: **Twilio** (un solo SDK Java cubre SMS + WhatsApp; mínima fricción). Alternativas:
+  Meta Cloud API directo (sin markup, gestionas onboarding/plantillas), 360dialog (cuota fija, alto volumen),
+  Infobip (omnicanal enterprise). *Spring Cloud no ofrece integración nativa de WhatsApp.*
+- **Restricción clave (afecta el diseño)**: los mensajes iniciados por el negocio —los recordatorios—
+  **exigen plantillas pre-aprobadas (HSM)** por Meta (categoría *utility*); **no** se puede enviar texto libre
+  proactivo. Requiere además **opt-in** explícito del usuario, **número dedicado** y verificación de negocio.
+- **Cambios necesarios cuando se implemente**:
+  1. `NotificationChannel.WHATSAPP` + `WhatsAppSender implements ChannelSender` (real; en dev un `LogWhatsAppSender`
+     como el de SMS).
+  2. La cola `notifications` hoy guarda un `body` ya renderizado (sirve para email/SMS). WhatsApp necesita
+     **plantilla + variables**: añadir `template_name` y `template_vars` (JSON) a `Notification`; el `WhatsAppSender`
+     arma el payload `{template, language, components}`. Email/SMS siguen usando `body`.
+  3. **Opt-in** y preferencia de canal por usuario (campo en identity, junto a `phone`).
+  4. Estrategia recomendada: **WhatsApp preferente con SMS de fallback** (no reemplazo), elegido por
+     disponibilidad/opt-in del destinatario.
+
 ## Consideraciones técnicas
 - **Base de datos `HERMES_COMMERCE`** (MySQL), una por contexto; migraciones Flyway por servicio.
 - Resource servers JWT: validan el token de `hermes-security` vía gateway.

@@ -72,6 +72,12 @@ public class NotificationIngestService {
                         email.render("appointment-cancelled", Map.of("offeringName", offering, "whenText", whenText)),
                         event.appointmentId());
             }
+            case EXPIRED -> {
+                cancelPendingReminders(event.appointmentId());
+                enqueueEmail(contact, "APPOINTMENT_EXPIRED", "Tu reserva expiró",
+                        email.render("appointment-expired", Map.of("offeringName", offering, "whenText", whenText)),
+                        event.appointmentId());
+            }
             case RESCHEDULED -> {
                 cancelPendingReminders(event.appointmentId());
                 enqueueEmail(contact, "APPOINTMENT_RESCHEDULED", "Tu cita fue reprogramada",

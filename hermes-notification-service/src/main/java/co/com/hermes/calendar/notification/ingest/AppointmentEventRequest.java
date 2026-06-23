@@ -16,5 +16,5 @@ public record AppointmentEventRequest(
         String offeringName,
         @NotNull LocalDateTime slotStart
 ) {
-    public enum AppointmentEventType { CONFIRMED, CANCELLED, RESCHEDULED }
+    public enum AppointmentEventType { CONFIRMED, CANCELLED, RESCHEDULED, EXPIRED }
 }

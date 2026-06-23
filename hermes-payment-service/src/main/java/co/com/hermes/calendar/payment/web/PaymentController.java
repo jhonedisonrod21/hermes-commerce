@@ -1,5 +1,6 @@
 package co.com.hermes.calendar.payment.web;
 
+import co.com.hermes.calendar.payment.gateway.FinancialInstitution;
 import co.com.hermes.calendar.payment.service.PaymentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -12,9 +13,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -32,10 +35,23 @@ public class PaymentController {
         this.payments = payments;
     }
 
+    @GetMapping("/banks")
+    @Operation(summary = "Lista los bancos PSE disponibles para pagar una cita")
+    public List<FinancialInstitution> banks(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID appointmentId) {
+        return payments.listBanks(callerUserId(jwt), appointmentId);
+    }
+
     @PostMapping("/checkout")
-    @Operation(summary = "Abre el cobro de una cita pendiente de pago")
+    @Operation(summary = "Abre el cobro PSE de una cita (banco + datos del pagador)")
     public CheckoutResponse checkout(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CheckoutRequest request) {
-        return payments.startCheckout(callerUserId(jwt), request.appointmentId());
+        return payments.startCheckout(callerUserId(jwt), request);
+    }
+
+    @GetMapping("/payments")
+    @Operation(summary = "Lista mis pagos")
+    public org.springframework.data.domain.Page<PaymentResponse> myPayments(
+            @AuthenticationPrincipal Jwt jwt, org.springframework.data.domain.Pageable pageable) {
+        return payments.listForCustomer(callerUserId(jwt), pageable);
     }
 
     @GetMapping("/payments/{id}")

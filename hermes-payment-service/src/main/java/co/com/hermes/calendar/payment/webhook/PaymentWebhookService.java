@@ -1,5 +1,7 @@
 package co.com.hermes.calendar.payment.webhook;
 
+import co.com.hermes.calendar.payment.merchant.GatewayCredentials;
+import co.com.hermes.calendar.payment.merchant.TenantPaymentConfigService;
 import co.com.hermes.calendar.payment.model.OutboxMessage;
 import co.com.hermes.calendar.payment.model.Payment;
 import co.com.hermes.calendar.payment.model.ProcessedWebhookEvent;
@@ -7,6 +9,7 @@ import co.com.hermes.calendar.payment.notification.NotificationClient;
 import co.com.hermes.calendar.payment.repository.OutboxRepository;
 import co.com.hermes.calendar.payment.repository.PaymentRepository;
 import co.com.hermes.calendar.payment.repository.ProcessedWebhookEventRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -17,9 +20,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.Optional;
 
 /**
- * Procesa el desenlace de un pago notificado por la pasarela. Es idempotente (descarta eventos ya
- * vistos por su {@code eventId}) y, al confirmar un cobro, escribe en la misma transacción un mensaje
- * de outbox para que el relay confirme la cita en scheduling.
+ * Procesa el webhook de la pasarela. La firma se valida con el <b>secreto del tenant</b> dueño del pago:
+ * se localiza el pago por su referencia, se descifra el secreto de eventos de ese tenant y se verifica
+ * el HMAC del cuerpo crudo. Es idempotente (descarta eventos repetidos por {@code eventId}) y, al
+ * confirmar un cobro, escribe un mensaje de outbox para que el relay confirme la cita en scheduling.
  */
 @Service
 public class PaymentWebhookService {
@@ -30,18 +34,32 @@ public class PaymentWebhookService {
     private final OutboxRepository outbox;
     private final ProcessedWebhookEventRepository processedEvents;
     private final NotificationClient notificationClient;
+    private final TenantPaymentConfigService tenantConfig;
+    private final WebhookSignatureVerifier verifier;
+    private final ObjectMapper objectMapper;
 
     public PaymentWebhookService(PaymentRepository payments, OutboxRepository outbox,
                                  ProcessedWebhookEventRepository processedEvents,
-                                 NotificationClient notificationClient) {
+                                 NotificationClient notificationClient,
+                                 TenantPaymentConfigService tenantConfig,
+                                 WebhookSignatureVerifier verifier, ObjectMapper objectMapper) {
         this.payments = payments;
         this.outbox = outbox;
         this.processedEvents = processedEvents;
         this.notificationClient = notificationClient;
+        this.tenantConfig = tenantConfig;
+        this.verifier = verifier;
+        this.objectMapper = objectMapper;
     }
 
+    /**
+     * Verifica y procesa un webhook crudo. El orden importa: se parsea solo para localizar el pago
+     * (dato no confiable aún), luego se verifica la firma con el secreto de su tenant y solo entonces
+     * se aplica.
+     */
     @Transactional
-    public void handle(String provider, WebhookEvent event) {
+    public void handle(String provider, byte[] rawBody, String signature) {
+        WebhookEvent event = parse(rawBody);
         if (event.eventId() == null || event.eventId().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing eventId");
         }
@@ -52,13 +70,21 @@ public class PaymentWebhookService {
 
         Optional<Payment> match = payments.findByProviderReference(event.providerReference());
         if (match.isEmpty()) {
-            // Referencia desconocida: registramos el evento para no reintentarlo en bucle.
+            // Referencia desconocida: no podemos verificar la firma; lo registramos y no reintentamos.
             log.warn("Webhook for unknown provider reference {} (event {})", event.providerReference(), event.eventId());
             processedEvents.save(ProcessedWebhookEvent.of(event.eventId(), provider));
             return;
         }
-
         Payment payment = match.get();
+
+        // Verificación de firma con el secreto del tenant dueño del pago.
+        String secret = tenantConfig.resolveCredentials(payment.getTenantId())
+                .map(GatewayCredentials::eventsSecret)
+                .orElse(null);
+        if (!verifier.isValid(rawBody, signature, secret)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid webhook signature");
+        }
+
         if (event.isPaid()) {
             if (payment.isPending()) {
                 payment.markPaid();
@@ -67,7 +93,6 @@ public class PaymentWebhookService {
                         payment.getAppointmentId().toString()));
                 log.info("Payment {} marked PAID; outbox confirmation queued for appointment {}",
                         payment.getId(), payment.getAppointmentId());
-                // Recibo al cliente (best-effort; el outbox confirma la cita por separado).
                 notificationClient.emitPaymentConfirmed(payment.getId(), payment.getCustomerUserId(),
                         payment.getAmount(), payment.getCurrency(), payment.getAppointmentId());
             }
@@ -79,5 +104,13 @@ public class PaymentWebhookService {
         }
 
         processedEvents.save(ProcessedWebhookEvent.of(event.eventId(), provider));
+    }
+
+    private WebhookEvent parse(byte[] rawBody) {
+        try {
+            return objectMapper.readValue(rawBody, WebhookEvent.class);
+        } catch (Exception ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Malformed webhook payload");
+        }
     }
 }

@@ -2,6 +2,8 @@ package co.com.hermes.calendar.payment.repository;
 
 import co.com.hermes.calendar.payment.model.Payment;
 import co.com.hermes.calendar.payment.model.PaymentStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;
@@ -17,4 +19,10 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     Optional<Payment> findByProviderReference(String providerReference);
 
     Optional<Payment> findByIdAndCustomerUserId(UUID id, UUID customerUserId);
+
+    /** Mis pagos (cliente). */
+    Page<Payment> findByCustomerUserId(UUID customerUserId, Pageable pageable);
+
+    /** Pagos recibidos por un tenant. */
+    Page<Payment> findByTenantId(UUID tenantId, Pageable pageable);
 }

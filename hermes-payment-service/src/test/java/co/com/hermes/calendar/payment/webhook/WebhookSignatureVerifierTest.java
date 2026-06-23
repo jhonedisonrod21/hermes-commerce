@@ -8,30 +8,32 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class WebhookSignatureVerifierTest {
 
-    private final WebhookSignatureVerifier verifier = new WebhookSignatureVerifier("super-secret");
+    private final WebhookSignatureVerifier verifier = new WebhookSignatureVerifier();
+    private static final String SECRET = "tenant-events-secret";
 
     @Test
-    void acceptsItsOwnSignature() {
+    void acceptsSignatureMadeWithTenantSecret() {
         byte[] body = "{\"eventId\":\"evt_1\",\"status\":\"PAID\"}".getBytes(StandardCharsets.UTF_8);
-        String signature = verifier.sign(body);
+        String signature = verifier.sign(body, SECRET);
 
-        assertThat(verifier.isValid(body, signature)).isTrue();
+        assertThat(verifier.isValid(body, signature, SECRET)).isTrue();
     }
 
     @Test
-    void rejectsTamperedBody() {
+    void rejectsTamperedBodyOrWrongSecret() {
         byte[] body = "{\"status\":\"PAID\"}".getBytes(StandardCharsets.UTF_8);
-        String signature = verifier.sign(body);
+        String signature = verifier.sign(body, SECRET);
+
         byte[] tampered = "{\"status\":\"FAILED\"}".getBytes(StandardCharsets.UTF_8);
-
-        assertThat(verifier.isValid(tampered, signature)).isFalse();
+        assertThat(verifier.isValid(tampered, signature, SECRET)).isFalse();
+        assertThat(verifier.isValid(body, signature, "other-secret")).isFalse();
     }
 
     @Test
-    void rejectsMissingOrWrongSignature() {
+    void rejectsMissingSignatureOrSecret() {
         byte[] body = "{\"status\":\"PAID\"}".getBytes(StandardCharsets.UTF_8);
 
-        assertThat(verifier.isValid(body, null)).isFalse();
-        assertThat(verifier.isValid(body, "deadbeef")).isFalse();
+        assertThat(verifier.isValid(body, null, SECRET)).isFalse();
+        assertThat(verifier.isValid(body, "deadbeef", null)).isFalse();
     }
 }

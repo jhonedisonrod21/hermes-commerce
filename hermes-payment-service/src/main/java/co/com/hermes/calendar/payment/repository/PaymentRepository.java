@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -25,4 +26,8 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     /** Pagos recibidos por un tenant. */
     Page<Payment> findByTenantId(UUID tenantId, Pageable pageable);
+
+    /** Pagos de un tenant en un estado dado dentro de un rango [from, to) (informe de ventas). */
+    List<Payment> findByTenantIdAndStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(
+            UUID tenantId, PaymentStatus status, OffsetDateTime from, OffsetDateTime to);
 }

@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 /**
@@ -60,7 +61,7 @@ public class OutboxMessage {
         message.payload = payload;
         message.status = OutboxStatus.PENDING;
         message.attempts = 0;
-        message.createdAt = OffsetDateTime.now();
+        message.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
         message.nextAttemptAt = message.createdAt;
         message.updatedAt = message.createdAt;
         return message;
@@ -68,19 +69,19 @@ public class OutboxMessage {
 
     public void markSent() {
         this.status = OutboxStatus.SENT;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     public void markDead() {
         this.status = OutboxStatus.DEAD;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     /** Programa el siguiente intento e incrementa el contador. */
     public void scheduleRetry(OffsetDateTime nextAttemptAt) {
         this.attempts += 1;
         this.nextAttemptAt = nextAttemptAt;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     public UUID getId() {

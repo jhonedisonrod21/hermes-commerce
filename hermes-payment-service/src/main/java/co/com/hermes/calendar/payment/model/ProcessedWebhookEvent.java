@@ -6,6 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 /** Marca de un webhook ya procesado (idempotencia): la PK es el eventId que envía el proveedor. */
 @Entity
@@ -29,7 +30,7 @@ public class ProcessedWebhookEvent {
         ProcessedWebhookEvent event = new ProcessedWebhookEvent();
         event.eventId = eventId;
         event.provider = provider;
-        event.processedAt = OffsetDateTime.now();
+        event.processedAt = OffsetDateTime.now(ZoneOffset.UTC);
         return event;
     }
 

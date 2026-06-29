@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 /**
@@ -56,7 +57,7 @@ public class TenantPaymentConfig {
         TenantPaymentConfig config = new TenantPaymentConfig();
         config.id = UUID.randomUUID();
         config.tenantId = tenantId;
-        config.createdAt = OffsetDateTime.now();
+        config.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
         config.updatedAt = config.createdAt;
         return config;
     }
@@ -74,7 +75,7 @@ public class TenantPaymentConfig {
             this.eventsSecretEnc = eventsSecretEnc;
         }
         this.enabled = enabled;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     public UUID getId() {

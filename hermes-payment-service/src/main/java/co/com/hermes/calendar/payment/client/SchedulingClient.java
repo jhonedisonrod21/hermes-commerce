@@ -66,7 +66,7 @@ public class SchedulingClient {
                 return ConfirmOutcome.NOT_CONFIRMABLE;
             }
             return ConfirmOutcome.RETRY;
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException _) {
             // Red caída, servicio no disponible en Eureka, timeout: reintentar.
             return ConfirmOutcome.RETRY;
         }

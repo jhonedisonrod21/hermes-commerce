@@ -82,7 +82,8 @@ class PaymentServiceTest {
         when(scheduling.findAppointment(appointmentId)).thenReturn(Optional.of(payable(caller)));
         when(tenantConfig.resolveCredentials(tenantId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.startCheckout(caller, request()))
+        var request = request();
+        assertThatThrownBy(() -> service.startCheckout(caller, request))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting("statusCode").isEqualTo(HttpStatus.CONFLICT);
         verify(gateway, never()).createCheckout(any(), any());
@@ -92,7 +93,8 @@ class PaymentServiceTest {
     void rejectsForeignAppointment() {
         when(scheduling.findAppointment(appointmentId)).thenReturn(Optional.of(payable(UUID.randomUUID())));
 
-        assertThatThrownBy(() -> service.startCheckout(caller, request()))
+        var request = request();
+        assertThatThrownBy(() -> service.startCheckout(caller, request))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting("statusCode").isEqualTo(HttpStatus.FORBIDDEN);
     }

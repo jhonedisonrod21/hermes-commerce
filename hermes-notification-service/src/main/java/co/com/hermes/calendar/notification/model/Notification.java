@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 /** Una notificación encolada (aviso inmediato o recordatorio) lista para enviarse en {@code sendAt}. */
@@ -65,23 +66,21 @@ public class Notification {
     protected Notification() {
     }
 
-    public static Notification create(NotificationChannel channel, String recipient, String type,
-                                      String subject, String body, OffsetDateTime sendAt,
-                                      UUID appointmentId, String dedupeKey, int maxAttempts) {
+    public static Notification create(NotificationDraft draft, int maxAttempts) {
         Notification n = new Notification();
         n.id = UUID.randomUUID();
-        n.channel = channel;
-        n.recipient = recipient;
-        n.type = type;
-        n.subject = subject;
-        n.body = body;
+        n.channel = draft.channel();
+        n.recipient = draft.recipient();
+        n.type = draft.type();
+        n.subject = draft.subject();
+        n.body = draft.body();
         n.status = NotificationStatus.PENDING;
         n.attempts = 0;
         n.maxAttempts = maxAttempts;
-        n.sendAt = sendAt;
-        n.appointmentId = appointmentId;
-        n.dedupeKey = dedupeKey;
-        n.createdAt = OffsetDateTime.now();
+        n.sendAt = draft.sendAt();
+        n.appointmentId = draft.appointmentId();
+        n.dedupeKey = draft.dedupeKey();
+        n.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
         n.updatedAt = n.createdAt;
         return n;
     }
@@ -89,12 +88,12 @@ public class Notification {
     public void markSent() {
         this.status = NotificationStatus.SENT;
         this.lastError = null;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     public void cancel() {
         this.status = NotificationStatus.CANCELLED;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     /**
@@ -104,7 +103,7 @@ public class Notification {
     public boolean recordFailure(String error, OffsetDateTime nextAttemptAt) {
         this.attempts += 1;
         this.lastError = error != null && error.length() > 500 ? error.substring(0, 500) : error;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
         if (this.attempts >= this.maxAttempts) {
             this.status = NotificationStatus.FAILED;
             return false;

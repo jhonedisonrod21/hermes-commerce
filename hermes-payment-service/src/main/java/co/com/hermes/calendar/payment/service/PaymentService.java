@@ -85,7 +85,7 @@ public class PaymentService {
 
         try {
             return CheckoutResponse.from(payments.saveAndFlush(payment));
-        } catch (DataIntegrityViolationException ex) {
+        } catch (DataIntegrityViolationException _) {
             // Carrera: otro checkout creó el pago vivo primero (índice único por cita). Devolvemos el suyo.
             return payments.findByAppointmentIdAndStatusIn(request.appointmentId(), LIVE).stream()
                     .findFirst()

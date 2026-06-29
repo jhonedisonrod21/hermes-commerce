@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 /** Pago de una cita. El importe y el dueño se copian de la cita (scheduling), no del cliente. */
@@ -67,7 +68,7 @@ public class Payment {
         payment.currency = currency;
         payment.provider = provider;
         payment.status = PaymentStatus.PENDING;
-        payment.createdAt = OffsetDateTime.now();
+        payment.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
         payment.updatedAt = payment.createdAt;
         return payment;
     }
@@ -76,17 +77,17 @@ public class Payment {
     public void attachCheckout(String providerReference, String checkoutUrl) {
         this.providerReference = providerReference;
         this.checkoutUrl = checkoutUrl;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     public void markPaid() {
         this.status = PaymentStatus.PAID;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     public void markFailed() {
         this.status = PaymentStatus.FAILED;
-        this.updatedAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     public boolean isPending() {

@@ -109,7 +109,7 @@ public class PaymentWebhookService {
     private WebhookEvent parse(byte[] rawBody) {
         try {
             return objectMapper.readValue(rawBody, WebhookEvent.class);
-        } catch (Exception ex) {
+        } catch (Exception _) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Malformed webhook payload");
         }
     }

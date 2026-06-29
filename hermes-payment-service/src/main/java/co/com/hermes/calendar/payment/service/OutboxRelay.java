@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,7 +43,7 @@ public class OutboxRelay {
     @Transactional
     public void dispatch() {
         List<OutboxMessage> due = outbox.findTop100ByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(
-                OutboxStatus.PENDING, OffsetDateTime.now());
+                OutboxStatus.PENDING, OffsetDateTime.now(ZoneOffset.UTC));
         for (OutboxMessage message : due) {
             dispatchOne(message);
         }
@@ -73,7 +74,7 @@ public class OutboxRelay {
                     log.error("Outbox {} exhausted {} attempts confirming appointment {}; marked DEAD",
                             message.getId(), maxAttempts, appointmentId);
                 } else {
-                    message.scheduleRetry(OffsetDateTime.now().plusSeconds(backoffSeconds(message.getAttempts() + 1)));
+                    message.scheduleRetry(OffsetDateTime.now(ZoneOffset.UTC).plusSeconds(backoffSeconds(message.getAttempts() + 1)));
                     log.warn("Outbox {} confirm retry #{} for appointment {}", message.getId(),
                             message.getAttempts(), appointmentId);
                 }

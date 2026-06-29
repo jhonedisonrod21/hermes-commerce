@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +39,7 @@ public class NotificationDispatcher {
 
     @Transactional
     public void dispatchDue() {
-        List<Notification> due = notifications.claimDue(OffsetDateTime.now(), batchSize);
+        List<Notification> due = notifications.claimDue(OffsetDateTime.now(ZoneOffset.UTC), batchSize);
         for (Notification notification : due) {
             send(notification);
         }
@@ -47,7 +48,7 @@ public class NotificationDispatcher {
     private void send(Notification notification) {
         ChannelSender sender = senders.get(notification.getChannel());
         if (sender == null) {
-            notification.recordFailure("No sender for channel " + notification.getChannel(), OffsetDateTime.now());
+            notification.recordFailure("No sender for channel " + notification.getChannel(), OffsetDateTime.now(ZoneOffset.UTC));
             log.error("No sender configured for channel {} (notification {})",
                     notification.getChannel(), notification.getId());
             return;
@@ -56,7 +57,7 @@ public class NotificationDispatcher {
             sender.send(notification.getRecipient(), notification.getSubject(), notification.getBody());
             notification.markSent();
         } catch (RuntimeException ex) {
-            OffsetDateTime nextAttempt = OffsetDateTime.now().plusSeconds(backoffSeconds(notification.getAttempts() + 1));
+            OffsetDateTime nextAttempt = OffsetDateTime.now(ZoneOffset.UTC).plusSeconds(backoffSeconds(notification.getAttempts() + 1));
             boolean willRetry = notification.recordFailure(ex.getMessage(), nextAttempt);
             log.warn("Notification {} send failed (attempt {}){}: {}", notification.getId(),
                     notification.getAttempts(), willRetry ? ", will retry" : ", giving up", ex.getMessage());

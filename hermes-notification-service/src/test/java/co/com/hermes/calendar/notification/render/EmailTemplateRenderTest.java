@@ -2,7 +2,6 @@ package co.com.hermes.calendar.notification.render;
 
 import org.junit.jupiter.api.Test;
 import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.context.Context;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
@@ -34,12 +33,13 @@ class EmailTemplateRenderTest {
         String html = renderer.render("appointment-confirmed",
                 Map.of("offeringName", "Consulta general", "whenText", "02/07/2026 a las 10:30"));
 
-        assertThat(html).contains("cid:hermesLogo");          // logo embebido (fragmento header)
-        assertThat(html).contains("Hermes");                  // wordmark de marca
-        assertThat(html).contains("Consulta general");        // variable
-        assertThat(html).contains("02/07/2026 a las 10:30");
-        assertThat(html).contains("CONFIRMADA");
-        assertThat(html).contains("#0D347A");                 // azul de marca del design system
+        assertThat(html).contains(
+                "cid:hermesLogo",          // logo embebido (fragmento header)
+                "Hermes",                  // wordmark de marca
+                "Consulta general",        // variable
+                "02/07/2026 a las 10:30",
+                "CONFIRMADA",
+                "#0D347A");                // azul de marca del design system
     }
 
     @Test
@@ -48,17 +48,17 @@ class EmailTemplateRenderTest {
                 Map.of("resetUrl", "http://front/reset-password?token=abc123",
                         "expiresMinutes", 30, "displayName", "ana"));
 
-        assertThat(html).contains("http://front/reset-password?token=abc123");
-        assertThat(html).contains("Restablece tu contraseña");
-        assertThat(html).contains("30");
-        assertThat(html).contains("cid:hermesLogo");
+        assertThat(html).contains(
+                "http://front/reset-password?token=abc123",
+                "Restablece tu contraseña",
+                "30",
+                "cid:hermesLogo");
     }
 
     @Test
     void paymentConfirmedRendersAmount() {
         String html = renderer.render("payment-confirmed", Map.of("amountText", "50000 COP"));
 
-        assertThat(html).contains("50000 COP");
-        assertThat(html).contains("PAGO RECIBIDO");
+        assertThat(html).contains("50000 COP", "PAGO RECIBIDO");
     }
 }

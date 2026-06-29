@@ -4,6 +4,7 @@ import co.com.hermes.calendar.notification.client.IdentityClient;
 import co.com.hermes.calendar.notification.client.UserContact;
 import co.com.hermes.calendar.notification.model.Notification;
 import co.com.hermes.calendar.notification.model.NotificationChannel;
+import co.com.hermes.calendar.notification.model.NotificationDraft;
 import co.com.hermes.calendar.notification.model.NotificationStatus;
 import co.com.hermes.calendar.notification.render.EmailRenderer;
 import co.com.hermes.calendar.notification.repository.NotificationRepository;
@@ -14,8 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -35,6 +36,8 @@ public class NotificationIngestService {
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd/MM/yyyy 'a las' HH:mm");
     private static final String REMINDER_TYPE = "APPOINTMENT_REMINDER";
     private static final int MAX_ATTEMPTS = 3;
+    private static final String KEY_OFFERING_NAME = "offeringName";
+    private static final String KEY_WHEN_TEXT = "whenText";
 
     // Antelaciones de los recordatorios por SMS.
     private static final Duration[] REMINDER_LEADS = { Duration.ofHours(24), Duration.ofHours(1) };
@@ -43,11 +46,14 @@ public class NotificationIngestService {
     private final IdentityClient identity;
     private final EmailRenderer email;
     private final NotificationRepository notifications;
+    private final Clock clock;
 
-    public NotificationIngestService(IdentityClient identity, EmailRenderer email, NotificationRepository notifications) {
+    public NotificationIngestService(IdentityClient identity, EmailRenderer email,
+                                     NotificationRepository notifications, Clock clock) {
         this.identity = identity;
         this.email = email;
         this.notifications = notifications;
+        this.clock = clock;
     }
 
     @Transactional
@@ -62,26 +68,26 @@ public class NotificationIngestService {
         switch (event.type()) {
             case CONFIRMED -> {
                 enqueueEmail(contact, "APPOINTMENT_CONFIRMED", "Tu cita está confirmada",
-                        email.render("appointment-confirmed", Map.of("offeringName", offering, "whenText", whenText)),
+                        email.render("appointment-confirmed", Map.of(KEY_OFFERING_NAME, offering, KEY_WHEN_TEXT, whenText)),
                         event.appointmentId());
                 scheduleReminders(contact, event, offering, whenText);
             }
             case CANCELLED -> {
                 cancelPendingReminders(event.appointmentId());
                 enqueueEmail(contact, "APPOINTMENT_CANCELLED", "Tu cita fue cancelada",
-                        email.render("appointment-cancelled", Map.of("offeringName", offering, "whenText", whenText)),
+                        email.render("appointment-cancelled", Map.of(KEY_OFFERING_NAME, offering, KEY_WHEN_TEXT, whenText)),
                         event.appointmentId());
             }
             case EXPIRED -> {
                 cancelPendingReminders(event.appointmentId());
                 enqueueEmail(contact, "APPOINTMENT_EXPIRED", "Tu reserva expiró",
-                        email.render("appointment-expired", Map.of("offeringName", offering, "whenText", whenText)),
+                        email.render("appointment-expired", Map.of(KEY_OFFERING_NAME, offering, KEY_WHEN_TEXT, whenText)),
                         event.appointmentId());
             }
             case RESCHEDULED -> {
                 cancelPendingReminders(event.appointmentId());
                 enqueueEmail(contact, "APPOINTMENT_RESCHEDULED", "Tu cita fue reprogramada",
-                        email.render("appointment-rescheduled", Map.of("offeringName", offering, "whenText", whenText)),
+                        email.render("appointment-rescheduled", Map.of(KEY_OFFERING_NAME, offering, KEY_WHEN_TEXT, whenText)),
                         event.appointmentId());
                 scheduleReminders(contact, event, offering, whenText);
             }
@@ -95,8 +101,8 @@ public class NotificationIngestService {
                 "expiresMinutes", event.expiresMinutes(),
                 "displayName", event.displayName() == null ? "" : event.displayName()));
         // Sin dedupeKey: cada solicitud genera un token nuevo y es un envío legítimo.
-        enqueue(NotificationChannel.EMAIL, event.email(), "PASSWORD_RESET", "Restablece tu contraseña",
-                body, OffsetDateTime.now(), null, null);
+        enqueue(new NotificationDraft(NotificationChannel.EMAIL, event.email(), "PASSWORD_RESET",
+                "Restablece tu contraseña", body, OffsetDateTime.now(clock), null, null));
     }
 
     @Transactional
@@ -105,9 +111,9 @@ public class NotificationIngestService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer contact not found"));
 
         String amountText = event.amount().stripTrailingZeros().toPlainString() + " " + event.currency();
-        enqueue(NotificationChannel.EMAIL, contact.email(), "PAYMENT_CONFIRMED", "Pago recibido",
+        enqueue(new NotificationDraft(NotificationChannel.EMAIL, contact.email(), "PAYMENT_CONFIRMED", "Pago recibido",
                 email.render("payment-confirmed", Map.of("amountText", amountText)),
-                OffsetDateTime.now(), event.appointmentId(), "PAYMENT:" + event.paymentId());
+                OffsetDateTime.now(clock), event.appointmentId(), "PAYMENT:" + event.paymentId()));
     }
 
     private void scheduleReminders(UserContact contact, AppointmentEventRequest event, String offering, String whenText) {
@@ -117,13 +123,13 @@ public class NotificationIngestService {
             return;
         }
         String body = "Hermes: recordatorio de " + offering + " el " + whenText + ".";
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(clock);
         for (int i = 0; i < REMINDER_LEADS.length; i++) {
             // slotStart es hora local de pared; el contenedor MySQL corre en UTC (zona horaria pendiente).
             OffsetDateTime sendAt = event.slotStart().minus(REMINDER_LEADS[i]).atOffset(ZoneOffset.UTC);
             if (sendAt.isAfter(now)) {
-                enqueue(NotificationChannel.SMS, contact.phone(), REMINDER_TYPE, null, body,
-                        sendAt, event.appointmentId(), event.appointmentId() + ":REMINDER:" + REMINDER_LABELS[i]);
+                enqueue(new NotificationDraft(NotificationChannel.SMS, contact.phone(), REMINDER_TYPE, null, body,
+                        sendAt, event.appointmentId(), event.appointmentId() + ":REMINDER:" + REMINDER_LABELS[i]));
             }
         }
     }
@@ -140,17 +146,15 @@ public class NotificationIngestService {
             log.warn("No email for user; skipping {} email", type);
             return;
         }
-        enqueue(NotificationChannel.EMAIL, contact.email(), type, subject, body,
-                OffsetDateTime.now(), appointmentId, appointmentId + ":" + type);
+        enqueue(new NotificationDraft(NotificationChannel.EMAIL, contact.email(), type, subject, body,
+                OffsetDateTime.now(clock), appointmentId, appointmentId + ":" + type));
     }
 
-    private void enqueue(NotificationChannel channel, String recipient, String type, String subject,
-                         String body, OffsetDateTime sendAt, UUID appointmentId, String dedupeKey) {
-        if (dedupeKey != null && notifications.existsByDedupeKey(dedupeKey)) {
-            log.debug("Notification {} already queued, skipping", dedupeKey);
+    private void enqueue(NotificationDraft draft) {
+        if (draft.dedupeKey() != null && notifications.existsByDedupeKey(draft.dedupeKey())) {
+            log.debug("Notification {} already queued, skipping", draft.dedupeKey());
             return;
         }
-        notifications.save(Notification.create(channel, recipient, type, subject, body, sendAt,
-                appointmentId, dedupeKey, MAX_ATTEMPTS));
+        notifications.save(Notification.create(draft, MAX_ATTEMPTS));
     }
 }

@@ -8,7 +8,8 @@ import java.util.List;
 /**
  * Puerto hacia la pasarela de pago PSE. Aísla el dominio del proveedor concreto y se invoca con las
  * <b>credenciales del tenant</b> (modelo "cuenta propia"): cada cobro usa la cuenta del tenant dueño
- * del servicio. En desarrollo lo implementa {@link FakePseGateway}; en producción Wompi/PayU.
+ * del servicio. En el perfil {@code local} lo implementa {@link FakeWompiGateway} (simulador estilo
+ * Wompi); en dev/prod iría el adaptador real (Wompi/PayU/MercadoPago).
  */
 public interface PaymentGatewayPort {
 

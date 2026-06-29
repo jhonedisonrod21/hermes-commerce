@@ -27,6 +27,10 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     /** Pagos recibidos por un tenant. */
     Page<Payment> findByTenantId(UUID tenantId, Pageable pageable);
 
+    /** Último pago de una cita en un estado dado dentro de un tenant (p. ej. el cobro PAGADO). */
+    Optional<Payment> findFirstByAppointmentIdAndTenantIdAndStatusOrderByCreatedAtDesc(
+            UUID appointmentId, UUID tenantId, PaymentStatus status);
+
     /** Pagos de un tenant en un estado dado dentro de un rango [from, to) (informe de ventas). */
     List<Payment> findByTenantIdAndStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(
             UUID tenantId, PaymentStatus status, OffsetDateTime from, OffsetDateTime to);

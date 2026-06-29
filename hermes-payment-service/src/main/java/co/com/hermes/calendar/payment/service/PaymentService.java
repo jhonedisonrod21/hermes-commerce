@@ -44,7 +44,7 @@ public class PaymentService {
 
     public PaymentService(SchedulingClient scheduling, PaymentGateways gateways,
                           TenantPaymentConfigService tenantConfig, PaymentRepository payments,
-                          @Value("${hermes.payment.pse.return-url:http://127.0.0.1:5173/payment/return}") String returnUrl) {
+                          @Value("${hermes.payment.wompi.return-url:http://127.0.0.1:5173/payment/return}") String returnUrl) {
         this.scheduling = scheduling;
         this.gateways = gateways;
         this.tenantConfig = tenantConfig;
@@ -110,6 +110,15 @@ public class PaymentService {
     public org.springframework.data.domain.Page<PaymentResponse> listForTenant(
             UUID tenantId, org.springframework.data.domain.Pageable pageable) {
         return payments.findByTenantId(tenantId, pageable).map(PaymentResponse::from);
+    }
+
+    /** Cobro PAGADO de una cita dentro del establecimiento (para mostrar el comprobante). 404 si no lo hay. */
+    @Transactional(readOnly = true)
+    public PaymentResponse paidForTenant(UUID tenantId, UUID appointmentId) {
+        return PaymentResponse.from(
+                payments.findFirstByAppointmentIdAndTenantIdAndStatusOrderByCreatedAtDesc(
+                        appointmentId, tenantId, PaymentStatus.PAID)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No paid payment for appointment")));
     }
 
     private AppointmentView requirePayable(UUID callerUserId, UUID appointmentId) {

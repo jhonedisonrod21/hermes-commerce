@@ -4,6 +4,7 @@ import co.com.hermes.calendar.payment.merchant.GatewayCredentials;
 import co.com.hermes.calendar.payment.merchant.PaymentProvider;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -12,18 +13,21 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Adaptador PSE de desarrollo: habla con el simulador de banco (contenedor Python) en lugar de un
- * proveedor real. Usa las credenciales del tenant (cuenta propia) y le pasa al simulador el secreto de
- * eventos para que firme el webhook de confirmación como lo haría Wompi/PayU.
+ * Pasarela <b>simulada estilo Wompi</b>, <b>solo para el perfil {@code local}</b>: en lugar de un
+ * proveedor real, habla con el simulador de banco (contenedor Python) y redirige el checkout a este.
+ * Usa las credenciales del tenant (cuenta propia) y le pasa el secreto de eventos para que el simulador
+ * firme el webhook de confirmación como lo haría Wompi. En dev/prod aquí iría el adaptador real (Wompi).
+ * El proveedor persistido sigue siendo {@link PaymentProvider#FAKE_PSE} (identificador estable en BD/UI).
  */
 @Component
-public class FakePseGateway implements PaymentGatewayPort {
+@Profile("local")
+public class FakeWompiGateway implements PaymentGatewayPort {
 
-    private final RestClient simulator;
+    private final RestClient gateway;
 
-    public FakePseGateway(RestClient.Builder restClientBuilder,
-                          @Value("${hermes.payment.pse.simulator-base-url:http://localhost:8099}") String simulatorBaseUrl) {
-        this.simulator = restClientBuilder.baseUrl(simulatorBaseUrl).build();
+    public FakeWompiGateway(RestClient.Builder restClientBuilder,
+                            @Value("${hermes.payment.wompi.base-url}") String gatewayBaseUrl) {
+        this.gateway = restClientBuilder.baseUrl(gatewayBaseUrl).build();
     }
 
     @Override
@@ -33,7 +37,7 @@ public class FakePseGateway implements PaymentGatewayPort {
 
     @Override
     public List<FinancialInstitution> listBanks(GatewayCredentials credentials) {
-        FinancialInstitution[] banks = simulator.get()
+        FinancialInstitution[] banks = gateway.get()
                 .uri("/pse/financial_institutions")
                 .retrieve()
                 .body(FinancialInstitution[].class);
@@ -62,13 +66,13 @@ public class FakePseGateway implements PaymentGatewayPort {
         body.put("returnUrl", command.returnUrl());
         body.put("payer", payer);
 
-        SimTransaction tx = simulator.post()
+        SimTransaction tx = gateway.post()
                 .uri("/pse/transactions")
                 .body(body)
                 .retrieve()
                 .body(SimTransaction.class);
         if (tx == null || tx.id() == null) {
-            throw new IllegalStateException("PSE simulator did not return a transaction");
+            throw new IllegalStateException("Wompi gateway did not return a transaction");
         }
         return new CheckoutSession(tx.id(), tx.redirectUrl());
     }

@@ -11,6 +11,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -38,6 +39,12 @@ public class TenantPaymentController {
     @Operation(summary = "Lista los pagos recibidos por mi establecimiento")
     public Page<PaymentResponse> list(@AuthenticationPrincipal Jwt jwt, Pageable pageable) {
         return payments.listForTenant(callerTenant(jwt), pageable);
+    }
+
+    @GetMapping("/by-appointment/{appointmentId}")
+    @Operation(summary = "Devuelve el cobro PAGADO de una cita de mi establecimiento (para el comprobante)")
+    public PaymentResponse paidForAppointment(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID appointmentId) {
+        return payments.paidForTenant(callerTenant(jwt), appointmentId);
     }
 
     private static UUID callerTenant(Jwt jwt) {

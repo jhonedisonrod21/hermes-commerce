@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -40,13 +41,21 @@ public class SchedulingClient {
 
     /** Cita por id, o vacío si no existe (404). */
     public Optional<AppointmentView> findAppointment(UUID appointmentId) {
-        AppointmentView view = scheduling.get()
+        // exchange() para NO deserializar el cuerpo cuando la respuesta no es 2xx: ante un 404
+        // (cita inexistente) el cuerpo de error no encaja en AppointmentView y provocaría un 500.
+        return scheduling.get()
                 .uri("/internal/appointments/{id}", appointmentId)
                 .header(INTERNAL_KEY_HEADER, internalApiKey)
-                .retrieve()
-                .onStatus(status -> status.value() == HttpStatus.NOT_FOUND.value(), (request, response) -> { })
-                .body(AppointmentView.class);
-        return Optional.ofNullable(view);
+                .exchange((request, response) -> {
+                    if (response.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
+                        return Optional.empty();
+                    }
+                    if (response.getStatusCode().is2xxSuccessful()) {
+                        return Optional.ofNullable(response.bodyTo(AppointmentView.class));
+                    }
+                    throw new RestClientException("Scheduling respondió %d para la cita %s"
+                            .formatted(response.getStatusCode().value(), appointmentId));
+                });
     }
 
     /** Pide confirmar la cita tras oficializarse el pago. Traduce el HTTP status a una decisión de reintento. */

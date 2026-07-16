@@ -2,7 +2,10 @@ package co.com.hermes.calendar.payment.gateway;
 
 import co.com.hermes.calendar.payment.merchant.GatewayCredentials;
 import co.com.hermes.calendar.payment.merchant.PaymentProvider;
+import co.com.hermes.calendar.payment.webhook.WebhookEvent;
+import co.com.hermes.calendar.payment.webhook.WebhookSignatureVerifier;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -24,10 +27,15 @@ import java.util.Map;
 public class FakeWompiGateway implements PaymentGatewayPort {
 
     private final RestClient gateway;
+    private final ObjectMapper objectMapper;
+    private final WebhookSignatureVerifier signatureVerifier;
 
     public FakeWompiGateway(RestClient.Builder restClientBuilder,
-                            @Value("${hermes.payment.wompi.base-url}") String gatewayBaseUrl) {
+                            @Value("${hermes.payment.wompi.base-url}") String gatewayBaseUrl,
+                            ObjectMapper objectMapper, WebhookSignatureVerifier signatureVerifier) {
         this.gateway = restClientBuilder.baseUrl(gatewayBaseUrl).build();
+        this.objectMapper = objectMapper;
+        this.signatureVerifier = signatureVerifier;
     }
 
     @Override
@@ -42,6 +50,12 @@ public class FakeWompiGateway implements PaymentGatewayPort {
                 .retrieve()
                 .body(FinancialInstitution[].class);
         return banks == null ? List.of() : List.of(banks);
+    }
+
+    @Override
+    public AcceptanceInfo acceptance(GatewayCredentials credentials) {
+        // El simulador no maneja contratos de aceptación.
+        return AcceptanceInfo.none();
     }
 
     @Override
@@ -77,7 +91,37 @@ public class FakeWompiGateway implements PaymentGatewayPort {
         return new CheckoutSession(tx.id(), tx.redirectUrl());
     }
 
+    @Override
+    public WebhookEvent parseWebhook(byte[] rawBody) {
+        try {
+            RawEvent r = objectMapper.readValue(rawBody, RawEvent.class);
+            WebhookEvent.Outcome outcome = "PAID".equalsIgnoreCase(r.status())
+                    ? WebhookEvent.Outcome.PAID : WebhookEvent.Outcome.FAILED;
+            return new WebhookEvent(r.eventId(), r.providerReference(), outcome);
+        } catch (Exception ex) {
+            throw new IllegalArgumentException("Malformed fake webhook payload", ex);
+        }
+    }
+
+    @Override
+    public boolean verifyWebhook(byte[] rawBody, Map<String, String> headers, String eventsSecret) {
+        return signatureVerifier.isValid(rawBody, header(headers, "X-Payment-Signature"), eventsSecret);
+    }
+
+    /** Búsqueda de cabecera sin distinguir mayúsculas (los proxies pueden normalizar el nombre). */
+    private static String header(Map<String, String> headers, String name) {
+        return headers.entrySet().stream()
+                .filter(e -> e.getKey().equalsIgnoreCase(name))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElse(null);
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record SimTransaction(String id, String status, String redirectUrl) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record RawEvent(String eventId, String providerReference, String status) {
     }
 }

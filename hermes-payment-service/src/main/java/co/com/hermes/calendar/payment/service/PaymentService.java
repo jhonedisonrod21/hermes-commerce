@@ -8,12 +8,14 @@ import co.com.hermes.calendar.payment.gateway.PaymentGatewayPort;
 import co.com.hermes.calendar.payment.gateway.PaymentGateways;
 import co.com.hermes.calendar.payment.gateway.PseCheckoutCommand;
 import co.com.hermes.calendar.payment.merchant.GatewayCredentials;
+import co.com.hermes.calendar.payment.merchant.PaymentProvider;
 import co.com.hermes.calendar.payment.merchant.TenantPaymentConfigService;
 import co.com.hermes.calendar.payment.model.Payment;
 import co.com.hermes.calendar.payment.model.PaymentStatus;
 import co.com.hermes.calendar.payment.repository.PaymentRepository;
 import co.com.hermes.calendar.payment.web.CheckoutRequest;
 import co.com.hermes.calendar.payment.web.CheckoutResponse;
+import co.com.hermes.calendar.payment.web.PaymentAcceptanceResponse;
 import co.com.hermes.calendar.payment.web.PaymentResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -60,6 +62,14 @@ public class PaymentService {
         return gateways.forProvider(creds.provider()).listBanks(creds);
     }
 
+    /** Contratos (T&C + datos personales) que el usuario debe aceptar antes de pagar esta cita. */
+    @Transactional(readOnly = true)
+    public PaymentAcceptanceResponse acceptanceInfo(UUID callerUserId, UUID appointmentId) {
+        AppointmentView appointment = requirePayable(callerUserId, appointmentId);
+        GatewayCredentials creds = requireCredentials(appointment.tenantId());
+        return PaymentAcceptanceResponse.from(gateways.forProvider(creds.provider()).acceptance(creds));
+    }
+
     @Transactional
     public CheckoutResponse startCheckout(UUID callerUserId, CheckoutRequest request) {
         AppointmentView appointment = requirePayable(callerUserId, request.appointmentId());
@@ -68,6 +78,13 @@ public class PaymentService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Appointment has no payable price");
         }
         GatewayCredentials creds = requireCredentials(appointment.tenantId());
+
+        // Aceptación de contratos: Wompi la exige (T&C + tratamiento de datos). El usuario los aceptó en
+        // el front; si no llega la confirmación, no se abre el cobro.
+        if (creds.provider() == PaymentProvider.WOMPI && !Boolean.TRUE.equals(request.acceptTerms())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Debe aceptar los términos y la autorización de tratamiento de datos para pagar");
+        }
 
         // Idempotencia: un cobro ya vivo (pendiente o pagado) para esta cita se reutiliza.
         List<Payment> live = payments.findByAppointmentIdAndStatusIn(request.appointmentId(), LIVE);

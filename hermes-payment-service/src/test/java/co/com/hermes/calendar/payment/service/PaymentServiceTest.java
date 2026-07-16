@@ -54,12 +54,12 @@ class PaymentServiceTest {
 
     private CheckoutRequest request() {
         return new CheckoutRequest(appointmentId, "1022",
-                new PayerInfo("NATURAL", "CC", "123", "Ana", "ana@acme.test", "+57300"));
+                new PayerInfo("NATURAL", "CC", "123", "Ana", "ana@acme.test", "+57300"), true);
     }
 
     private void tenantConfigured() {
         when(tenantConfig.resolveCredentials(tenantId)).thenReturn(Optional.of(
-                new GatewayCredentials(PaymentProvider.FAKE_PSE, "m", "pub", "priv", "secret")));
+                new GatewayCredentials(PaymentProvider.FAKE_PSE, "m", "pub", "priv", "secret", null)));
         when(gateways.forProvider(PaymentProvider.FAKE_PSE)).thenReturn(gateway);
     }
 

@@ -41,6 +41,9 @@ public class TenantPaymentConfig {
     @Column(name = "events_secret_enc", length = 1024)
     private String eventsSecretEnc;
 
+    @Column(name = "integrity_secret_enc", length = 1024)
+    private String integritySecretEnc;
+
     @Column(nullable = false)
     private boolean enabled;
 
@@ -64,7 +67,7 @@ public class TenantPaymentConfig {
 
     /** Aplica los valores (los {@code *Enc} ya vienen cifrados por el servicio). */
     public void apply(PaymentProvider provider, String merchantAccount, String publicKey,
-                      String privateKeyEnc, String eventsSecretEnc, boolean enabled) {
+                      String privateKeyEnc, String eventsSecretEnc, String integritySecretEnc, boolean enabled) {
         this.provider = provider;
         this.merchantAccount = merchantAccount;
         this.publicKey = publicKey;
@@ -73,6 +76,9 @@ public class TenantPaymentConfig {
         }
         if (eventsSecretEnc != null) {
             this.eventsSecretEnc = eventsSecretEnc;
+        }
+        if (integritySecretEnc != null) {
+            this.integritySecretEnc = integritySecretEnc;
         }
         this.enabled = enabled;
         this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
@@ -104,6 +110,10 @@ public class TenantPaymentConfig {
 
     public String getEventsSecretEnc() {
         return eventsSecretEnc;
+    }
+
+    public String getIntegritySecretEnc() {
+        return integritySecretEnc;
     }
 
     public boolean isEnabled() {

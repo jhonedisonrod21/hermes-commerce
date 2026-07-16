@@ -6,6 +6,7 @@ public record GatewayCredentials(
         String merchantAccount,
         String publicKey,
         String privateKey,
-        String eventsSecret
+        String eventsSecret,
+        String integritySecret
 ) {
 }

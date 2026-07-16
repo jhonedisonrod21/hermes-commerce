@@ -41,6 +41,12 @@ public class PaymentController {
         return payments.listBanks(callerUserId(jwt), appointmentId);
     }
 
+    @GetMapping("/acceptance")
+    @Operation(summary = "Contratos que el usuario debe aceptar antes de pagar (PDF del proveedor)")
+    public PaymentAcceptanceResponse acceptance(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID appointmentId) {
+        return payments.acceptanceInfo(callerUserId(jwt), appointmentId);
+    }
+
     @PostMapping("/checkout")
     @Operation(summary = "Abre el cobro PSE de una cita (banco + datos del pagador)")
     public CheckoutResponse checkout(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CheckoutRequest request) {

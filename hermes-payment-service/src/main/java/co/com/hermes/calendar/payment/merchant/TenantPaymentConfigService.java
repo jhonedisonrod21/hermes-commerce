@@ -37,6 +37,7 @@ public class TenantPaymentConfigService {
                 blankToNull(request.publicKey()),
                 encryptIfPresent(request.privateKey()),
                 encryptIfPresent(request.eventsSecret()),
+                encryptIfPresent(request.integritySecret()),
                 enabled);
         return TenantPaymentConfigResponse.from(repository.save(config));
     }
@@ -61,7 +62,8 @@ public class TenantPaymentConfigService {
                         c.getMerchantAccount(),
                         c.getPublicKey(),
                         crypto.decrypt(c.getPrivateKeyEnc()),
-                        crypto.decrypt(c.getEventsSecretEnc())));
+                        crypto.decrypt(c.getEventsSecretEnc()),
+                        crypto.decrypt(c.getIntegritySecretEnc())));
     }
 
     private TenantPaymentConfig require(UUID tenantId) {

@@ -11,6 +11,8 @@ import java.util.UUID;
 public record CheckoutRequest(
         @NotNull UUID appointmentId,
         @NotBlank @Schema(description = "Código del banco (de /payment/banks).", example = "1022") String financialInstitutionCode,
-        @NotNull PayerInfo payer
+        @NotNull PayerInfo payer,
+        @Schema(description = "Confirmación de que el usuario aceptó los contratos del proveedor (Wompi lo exige).",
+                example = "true") Boolean acceptTerms
 ) {
 }

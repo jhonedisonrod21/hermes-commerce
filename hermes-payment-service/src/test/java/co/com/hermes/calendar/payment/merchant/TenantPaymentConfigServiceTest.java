@@ -29,32 +29,34 @@ class TenantPaymentConfigServiceTest {
         when(repo.save(any(TenantPaymentConfig.class))).thenAnswer(i -> i.getArgument(0));
 
         TenantPaymentConfigResponse response = service.upsert(tenantId, new TenantPaymentConfigRequest(
-                PaymentProvider.FAKE_PSE, "merchant_1", "pub_key", "priv_secret", "events_secret", true));
+                PaymentProvider.FAKE_PSE, "merchant_1", "pub_key", "priv_secret", "events_secret", "integrity_secret", true));
 
         // La respuesta no expone secretos, solo indica que están configurados.
         assertThat(response.provider()).isEqualTo(PaymentProvider.FAKE_PSE);
         assertThat(response.publicKey()).isEqualTo("pub_key");
         assertThat(response.privateKeyConfigured()).isTrue();
         assertThat(response.eventsSecretConfigured()).isTrue();
+        assertThat(response.integritySecretConfigured()).isTrue();
     }
 
     @Test
     void resolveCredentialsDecryptsForEnabledTenant() {
         TenantPaymentConfig config = TenantPaymentConfig.create(tenantId);
         config.apply(PaymentProvider.FAKE_PSE, "merchant_1", "pub_key",
-                crypto.encrypt("priv_secret"), crypto.encrypt("events_secret"), true);
+                crypto.encrypt("priv_secret"), crypto.encrypt("events_secret"), crypto.encrypt("integrity_secret"), true);
         when(repo.findByTenantId(tenantId)).thenReturn(Optional.of(config));
 
         GatewayCredentials creds = service.resolveCredentials(tenantId).orElseThrow();
 
         assertThat(creds.privateKey()).isEqualTo("priv_secret");
         assertThat(creds.eventsSecret()).isEqualTo("events_secret");
+        assertThat(creds.integritySecret()).isEqualTo("integrity_secret");
     }
 
     @Test
     void resolveCredentialsEmptyWhenDisabled() {
         TenantPaymentConfig config = TenantPaymentConfig.create(tenantId);
-        config.apply(PaymentProvider.FAKE_PSE, "m", "pub", crypto.encrypt("x"), crypto.encrypt("y"), false);
+        config.apply(PaymentProvider.FAKE_PSE, "m", "pub", crypto.encrypt("x"), crypto.encrypt("y"), null, false);
         when(repo.findByTenantId(tenantId)).thenReturn(Optional.of(config));
 
         assertThat(service.resolveCredentials(tenantId)).isEmpty();

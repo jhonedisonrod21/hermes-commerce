@@ -15,6 +15,7 @@ public record TenantPaymentConfigResponse(
         boolean enabled,
         boolean privateKeyConfigured,
         boolean eventsSecretConfigured,
+        boolean integritySecretConfigured,
         OffsetDateTime updatedAt
 ) {
     public static TenantPaymentConfigResponse from(TenantPaymentConfig config) {
@@ -25,6 +26,7 @@ public record TenantPaymentConfigResponse(
                 config.isEnabled(),
                 config.getPrivateKeyEnc() != null && !config.getPrivateKeyEnc().isBlank(),
                 config.getEventsSecretEnc() != null && !config.getEventsSecretEnc().isBlank(),
+                config.getIntegritySecretEnc() != null && !config.getIntegritySecretEnc().isBlank(),
                 config.getUpdatedAt());
     }
 }

@@ -15,7 +15,8 @@ public record TenantPaymentConfigRequest(
         @Size(max = 120) @Schema(example = "merchant_acme_123") String merchantAccount,
         @Size(max = 255) @Schema(description = "Clave pública del proveedor (no secreta).") String publicKey,
         @Size(max = 512) @Schema(description = "Clave privada (se guarda cifrada).", accessMode = Schema.AccessMode.WRITE_ONLY) String privateKey,
-        @Size(max = 512) @Schema(description = "Secreto de firma del webhook (se guarda cifrado).", accessMode = Schema.AccessMode.WRITE_ONLY) String eventsSecret,
+        @Size(max = 512) @Schema(description = "Secreto de eventos: valida la firma del webhook entrante (se guarda cifrado).", accessMode = Schema.AccessMode.WRITE_ONLY) String eventsSecret,
+        @Size(max = 512) @Schema(description = "Secreto de integridad: firma el checkout ante el proveedor (Wompi). Se guarda cifrado.", accessMode = Schema.AccessMode.WRITE_ONLY) String integritySecret,
         @Schema(description = "Si el cobro está activo para el tenant.", example = "true") Boolean enabled
 ) {
 }
